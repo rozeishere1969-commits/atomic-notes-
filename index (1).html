@@ -1,0 +1,109 @@
+
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <title>Atomic Notes – Concept Extractor</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.4.120/pdf.min.js"></script>
+  <style>
+    body { font-family: Arial, sans-serif; padding:20px; background:#f4f6f8; }
+    h1 { text-align:center; }
+    .upload-box {
+      border:2px dashed #333;
+      padding:40px;
+      text-align:center;
+      background:white;
+      cursor:pointer;
+      margin-bottom:20px;
+      font-weight:bold;
+    }
+    .note {
+      background:white;
+      padding:12px;
+      margin:12px 0;
+      border-left:4px solid #007bff;
+      box-shadow: 0 2px 4px rgba(0,0,0,0.08);
+    }
+    .concept-title {
+      font-weight:bold;
+      font-size:16px;
+      margin-bottom:5px;
+    }
+    .concept-text {
+      font-size:14px;
+      color:#333;
+    }
+  </style>
+</head>
+
+<body>
+
+<h1>📘 Atomic Concept Extractor</h1>
+
+<div class="upload-box" onclick="document.getElementById('fileInput').click()">
+  Click or Drop PDF Here
+</div>
+
+<input type="file" id="fileInput" accept="application/pdf" style="display:none"/>
+
+<div id="notesContainer"></div>
+
+<script>
+
+document.getElementById('fileInput').addEventListener('change', handlePDF);
+
+async function handlePDF(event) {
+  const file = event.target.files[0];
+  const reader = new FileReader();
+
+  reader.onload = async function() {
+    const typedarray = new Uint8Array(this.result);
+    const pdf = await pdfjsLib.getDocument(typedarray).promise;
+
+    const container = document.getElementById("notesContainer");
+    container.innerHTML = "";
+
+    for(let i=1; i<=pdf.numPages; i++){
+      const page = await pdf.getPage(i);
+      const content = await page.getTextContent();
+      const strings = content.items.map(item => item.str);
+      const pageText = strings.join(" ");
+
+      extractConcepts(pageText, i);
+    }
+  };
+
+  reader.readAsArrayBuffer(file);
+}
+
+function extractConcepts(text, pageNumber) {
+
+  const container = document.getElementById("notesContainer");
+
+  // Split into sentences
+  const sentences = text.split(/\.\s+/);
+
+  sentences.forEach(sentence => {
+    if(sentence.length > 40 && sentence.length < 200) {
+
+      // Heuristic: choose sentences that look definitional or conceptual
+      if(sentence.includes(" is ") || sentence.includes(" refers to ") || sentence.includes(" means ")) {
+
+        const noteDiv = document.createElement("div");
+        noteDiv.className = "note";
+
+        noteDiv.innerHTML = `
+          <div class="concept-title">Concept (Page ${pageNumber})</div>
+          <div class="concept-text">${sentence.trim()}.</div>
+        `;
+
+        container.appendChild(noteDiv);
+      }
+    }
+  });
+}
+
+</script>
+
+</body>
+</html>
